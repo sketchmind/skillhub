@@ -190,8 +190,8 @@ skillhub install pdf-parser --agent pi
 # 安装到 DeepSeek Harness（项目级安装请在仓库根目录执行）
 skillhub install pdf-parser --agent dsh
 
-# 安装到多个 Agent
-skillhub install pdf-parser --agent codex --agent claude-code
+# 同时安装到多个 Agent 的用户目录，每个目录只安装一次
+skillhub install pdf-parser --scope user --agent codex --agent claude-code
 
 # 安装到自定义目录
 skillhub install pdf-parser --dir ~/.claude/skills
@@ -200,13 +200,46 @@ skillhub install pdf-parser --dir ~/.claude/skills
 skillhub install pdf-parser --force
 ```
 
+### Qoder 系列与千问办公
+
+先用 `skillhub help install` 检查当前 CLI 是否列出了所需的 Agent。以下示例按需选择。
+
+```bash
+skillhub install pdf-parser --agent qoder
+skillhub install pdf-parser --agent qwenwork
+skillhub install pdf-parser --agent qoder-ide --scope project
+skillhub install pdf-parser --agent qoder-cli
+skillhub install pdf-parser --agent qoder-cn
+```
+
+- [Qoder 桌面端](https://docs.qoder.com/zh/qoder/skills)使用共享目录 `~/.agents/skills`，其他读取这个目录的 Agent 也可以看到技能。显式指定 `qoder` 才会记为 Qoder。自动探测回退到此目录时仍记为 `generic`。
+- [千问办公](https://docs.qwenwork.cn/features/skills)使用桌面端个人目录。[协作空间](https://docs.qwenwork.cn/desktop/collaboration)的数字员工需要单独分配技能。
+- [Qoder IDE](https://docs.qoder.com/zh/extensions/skills) 和 [Qoder CLI](https://docs.qoder.com/zh/cli/Skills) 共用目录，安装一次即可。同时指定两个名称时记录第一个，自动识别记为 `qoder-ide`。用任一名称查询、升级或删除都会匹配这两个名称下的安装。[国内版](https://docs.qoder.cn/user-guide/skills)使用 `qoder-cn`，用户目录和清单标识独立。两版都在项目根目录执行项目级安装，写入 `.qoder/skills`。
+- 安装后用 `skillhub verify --agent qoder-ide` 核对文件，将名称换成所选 Agent。再到客户端新建会话，确认技能列表中出现了目标技能。
+
+#### 给 QoderWake 数字员工安装技能
+
+先安装并登录 [QoderWake CLI](https://docs.qoder.com/zh/qoderwake/cli-reference)。使用[国内版](https://docs.qoder.cn/qoderwake/cli-reference)时，把下面三条命令里的 `qoderwake` 都换成 `qoderwake-cn`。从第一条命令返回的列表中找到目标员工，将 `ag_example` 换成它的 ID。
+
+```bash
+qoderwake waker list
+skillhub install @team/report --agent qoderwake --waker-id ag_example
+qoderwake skill list --waker-id ag_example
+```
+
+SkillHub 下载并校验单个技能包，再通过所选版本的官方 CLI 上传 ZIP。每次只指定一个员工，不能同时传 `--dir`、`--scope`、`--force` 或其他 Agent。仍可指定注册中心、命名空间、版本和精确的 Skill ID。
+
+成功时 `--json` 的 `installed[]` 返回 `agent` 和 `wakerId`，没有本地 `dir`。上传不会写入 SkillHub 本地清单。版本、启停、卸载由 QoderWake 管理。上传中断时先查看员工技能列表，再决定是否重试。[检查该员工的权限并新建对话验证](https://docs.qoder.com/zh/qoderwake/skills-and-integrations)。
+
+查询员工、上传和核对技能时，请使用同一套 Qoder 环境配置。若上传成功后提示临时文件清理失败，请清理警告中列出的目录，无需重新上传。
+
 ### 安装目标解析
 
-CLI 按以下逻辑确定安装位置：
+CLI 按以下规则确定本地安装位置。
 
 1. 指定 `--dir`：安装到该目录，agent 标记为 `custom`。`--dir` 与 `--scope`、`--agent` 互斥。
 2. 指定 `--scope user|project`：探测限定在该 scope 内。
-   - 同时指定 `--agent <profile>`：直接安装到该 profile 对应 scope 的 skills 目录。
+   - 可重复指定 `--agent <profile>`，直接安装到所选范围内的每个目标目录。多个 Agent 共用同一目录时只安装一次，记录第一个指定的标识。
    - 未指定 `--agent`：只探测该 scope 下已存在的 skills 目录。在交互式 user scope 下，始终额外提供 `generic` 目标（`<home>/.agents/skills/`），可单独选择或与已探测目标同时选择。
    - 该 scope 下未探测到 → fallback：`--scope user` 回退到 `<home>/.agents/skills/`，`--scope project` 回退到 `<cwd>/.agents/skills/`。
 3. 指定 `--agent`（无 `--scope`）：安装到对应 Agent 的 skills 目录（沿用现有行为，不变）。
@@ -218,7 +251,7 @@ CLI 按以下逻辑确定安装位置：
 
 ### 安装路径
 
-大多数 Agent 都有项目级和用户级两个 skills 目录。`--scope user|project` 决定使用哪一个。AStudio 仅使用固定的用户级目录。
+大多数 Agent 都有项目级和用户级两个 skills 目录。`--scope user|project` 决定使用哪一个。AStudio、Qoder 桌面端和千问办公仅支持用户级安装。
 
 | Agent | 项目级路径 | 用户级路径 |
 |-------|-----------|-----------|
@@ -239,6 +272,10 @@ CLI 按以下逻辑确定安装位置：
 | `opencode` | `<project>/.opencode/skills/` | `~/.config/opencode/skills/` |
 | `kilo` | `<project>/.kilo/skills/` | `~/.kilo/skills/` |
 | `pi`（Pi） | `<project>/.pi/skills/` | `~/.pi/agent/skills/` |
+| `qoder`（桌面端） | 不支持 | `~/.agents/skills/`（共享目录） |
+| `qoder-ide`、`qoder-cli` | `<project>/.qoder/skills/` | `~/.qoder/skills/` |
+| `qoder-cn`（国内版 IDE / CLI） | `<project>/.qoder/skills/` | `~/.qoder-cn/skills/` |
+| `qwenwork`（千问办公） | 不支持 | `~/.qwenworkcn/skills/` |
 | `zcode` | `<project>/.zcode/skills/` | `~/.zcode/skills/` |
 | _fallback_ | `<project>/.agents/skills/` | `~/.agents/skills/` |
 
@@ -542,9 +579,11 @@ skillhub doctor --json
 ```bash
 skillhub help
 skillhub help install
+skillhub help install --json
 ```
 
-显示帮助信息。
+`skillhub help install` 和 `skillhub install --help` 都会列出当前版本支持的本地和远端 Agent。
+脚本可运行 `skillhub help install --json`，从 `agents.local` 和 `agents.remote` 读取对应的标识。
 
 ### version
 
@@ -605,7 +644,8 @@ namespace 形式。裸 slug 可通过 `--namespace team` 选择非 global namesp
 - `--scope <user|project>` — 安装范围（不传时：TTY 模式下交互式询问，非 TTY 模式沿用现有探测逻辑）
 - `--namespace <slug>` — 为裸 slug 指定 namespace
 - `--version <v>` — 版本（默认最新版本）
-- `--agent <profile>` — Agent 配置（可重复）
+- `--agent <profile>` — Agent 配置（本地安装时可重复）
+- `--waker-id <id>` — 仅在使用 `qoderwake` 或 `qoderwake-cn` 时必填
 - `--dir <path>` — 自定义安装目录（与 `--scope`、`--agent` 互斥）
 - `--force` — 覆盖已存在的安装
 - `--registry <url>` — Registry URL

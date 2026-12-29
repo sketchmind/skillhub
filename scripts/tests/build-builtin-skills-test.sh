@@ -27,7 +27,7 @@ cmp \
 test -f "$REPO_ROOT/builtin-skills/skills/skillhub-cli/references/cli-operations.md"
 grep -F 'npm install --global @astron-team/skillhub' \
   "$REPO_ROOT/builtin-skills/skills/skillhub-cli/SKILL.md" >/dev/null
-grep -F 'version: 2.0.2' \
+grep -F 'version: 2.1.0' \
   "$REPO_ROOT/builtin-skills/skills/skillhub-cli/SKILL.md" >/dev/null
 grep -F 'separately confirms removal of that exact identified launcher' \
   "$REPO_ROOT/builtin-skills/skills/skillhub-cli/SKILL.md" >/dev/null
@@ -76,6 +76,53 @@ assert "Launcher removal requires the separate, exact confirmation" in authoriza
 assert "If the owner or package source cannot be proven, stop" in guide
 PY
 
+# Keep client-specific evaluation separate from the one baseline case per Skill.
+python3 - "$BUILDER" "$REPO_ROOT/builtin-skills" <<'PY'
+import re
+import runpy
+import shlex
+import sys
+from pathlib import Path
+
+collection = Path(sys.argv[2])
+validate_evals = runpy.run_path(sys.argv[1])["validate_evals"]
+validate_evals(collection / "evals/skillhub-cli-qoder.json", {"skillhub-cli"})
+
+root = collection / "skills/skillhub-cli"
+guide = (root / "SKILL.md").read_text(encoding="utf-8")
+reference = (root / "references/cli-operations.md").read_text(encoding="utf-8")
+
+def examples(markdown):
+    blocks = re.findall(r"^```bash\n(.*?)^```", markdown, re.M | re.S)
+    return [shlex.split(line) for block in blocks
+            for line in block.replace("\\\n", " ").splitlines() if line.strip()]
+
+# Preview and apply must address the same installation, regardless of client.
+preview, apply = [args for args in examples(reference) if args[:2] == ["skillhub", "upgrade"]]
+assert "--check" in preview and "--check" not in apply
+assert apply == [arg for arg in preview if arg not in ("--check", "--json")]
+assert apply[apply.index("--agent") + 1] == "<agent>"
+assert apply[apply.index("--registry") + 1] == "<registry>"
+
+# A Waker receives a single remote upload without local installation flags.
+uploads = [args for args in examples(guide) if args[:2] == ["skillhub", "install"] and "--waker-id" in args]
+assert len(uploads) == 1, uploads
+args = uploads[0]
+assert args[2] == "@<namespace>/<slug>"
+assert args.count("--agent") == 1
+for option, value in (("--agent", "qoderwake"), ("--waker-id", "<waker-id>"),
+                      ("--version", "<version>"), ("--registry", "<registry>")):
+    assert args[args.index(option) + 1] == value, args
+assert "--json" in args and not {"--scope", "--dir", "--force"}.intersection(args), args
+for edition in ("qoderwake", "qoderwake-cn"):
+    assert f"--agent {edition}`" in guide
+    assert f"{edition} waker list" in guide
+    assert f"{edition} skill list --waker-id <waker-id>" in guide
+for profile in ("qoder", "qoder-ide", "qoder-cli", "qoder-cn", "qwenwork"):
+    assert f"`--agent {profile}`" in guide, profile
+assert "--waker-id" in reference and "wakerId" in reference
+PY
+
 # The guide response stays constant-time: its request handler returns the
 # startup-loaded template without network calls or directory traversal. The
 # container entrypoint performs one local guide copy and no guide-time fetch.
@@ -107,31 +154,46 @@ from urllib.parse import urlsplit
 
 artifacts = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["artifacts"]
 runtime_items = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))["skills"]
-runtime_by_coordinate = {}
-for item in runtime_items:
-    coordinate = (item["slug"], item["version"])
-    assert coordinate not in runtime_by_coordinate, coordinate
-    runtime_by_coordinate[coordinate] = item
-
-artifacts_by_coordinate = {
-    (item["slug"], item["version"]): item for item in artifacts
+expected_hashes = {
+    (item["slug"], item["version"]): item["sha256"] for item in artifacts
 }
+# Historical releases retain their immutable bytes when the new guide is added.
+previous_cli = ("skillhub-cli", "2.0.2")
+current_cli = ("skillhub-cli", "2.1.0")
+assert current_cli in expected_hashes
+expected_hashes[previous_cli] = "4c3d788f83163877e5f4e0607bc2cfa09eb5bb81627e3d690d59d02ba8cf6c49"
 legacy_coordinates = {("skillhub-hello", "1.0.0"), ("agentguard", "1.1")}
-runtime_coordinates = set(runtime_by_coordinate)
-assert legacy_coordinates <= runtime_coordinates
-packaged_runtime_coordinates = runtime_coordinates - legacy_coordinates
-assert packaged_runtime_coordinates <= set(artifacts_by_coordinate)
 
-for coordinate in packaged_runtime_coordinates:
-    artifact = artifacts_by_coordinate[coordinate]
-    runtime_item = runtime_by_coordinate[coordinate]
-    assert runtime_item["sha256"] == artifact["sha256"], coordinate
-    parsed_url = urlsplit(runtime_item["url"])
-    assert parsed_url.scheme == "https", coordinate
-    # Both hosts serve the organisation's immutable skill artifacts; keep the check narrow.
-    assert parsed_url.hostname in {"bjcdn.openstorage.cn", "openres.xfyun.cn"}, coordinate
-    assert not parsed_url.query and not parsed_url.fragment, coordinate
-    assert parsed_url.path.lower().endswith('.zip'), coordinate
+def validate_manifest(items):
+    seen = set()
+    for item in items:
+        coordinate = (item["slug"], item["version"])
+        assert coordinate not in seen, coordinate
+        seen.add(coordinate)
+        if coordinate in legacy_coordinates:
+            continue
+        assert coordinate in expected_hashes, coordinate
+        assert item["sha256"] == expected_hashes[coordinate], coordinate
+        if coordinate == previous_cli:
+            assert item["url"].endswith("/" + expected_hashes[coordinate] + ".zip")
+        parsed_url = urlsplit(item["url"])
+        assert parsed_url.scheme == "https", coordinate
+        assert parsed_url.hostname in {"bjcdn.openstorage.cn", "openres.xfyun.cn"}, coordinate
+        assert not parsed_url.query and not parsed_url.fragment, coordinate
+        assert parsed_url.path.lower().endswith(".zip"), coordinate
+    assert legacy_coordinates <= seen
+    assert seen & {previous_cli, current_cli}, "missing skillhub-cli release"
+
+validate_manifest(runtime_items)
+
+# The documented upgrade path appends the new version alongside the old one.
+# Exercise it even before the new release has a real CDN URL.
+coexisting = [item for item in runtime_items if item["slug"] != "skillhub-cli"]
+for coordinate in (previous_cli, current_cli):
+    digest = expected_hashes[coordinate]
+    coexisting.append({"slug": coordinate[0], "version": coordinate[1], "sha256": digest,
+                       "url": f"https://bjcdn.openstorage.cn/fixture/{digest}.zip"})
+validate_manifest(coexisting)
 PY
 
 python3 - "$first" <<'PY'

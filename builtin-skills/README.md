@@ -29,6 +29,10 @@ make build-builtin-skills
 make test-builtin-skills
 ```
 
+`evals.json` contains one baseline case per Skill. [Supplemental cases](./evals/) exercise
+client-specific workflows separately. The package tests validate the case format. To evaluate
+an Agent, run each prompt independently and check its acceptance and forbidden behaviors.
+
 The build writes deterministic, uncompressed ZIPs and `artifacts.json` to
 `builtin-skills/dist/`. The artifact index records each ZIP's SHA-256 for the release step; runtime
 manifest integration is maintained separately from the reviewed source collection. A package is

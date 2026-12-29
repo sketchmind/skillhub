@@ -8,7 +8,7 @@
 
 ## SkillHub modifications
 
-SkillHub adaptation version: `2.0.2`.
+SkillHub adaptation version: `2.1.0`.
 
 - Created a dedicated first-party CLI Skill instead of changing the existing ClawHub-oriented `skillhub-registry` Skill.
 - Separated anonymous bootstrap guidance from the persistent Agent installation while keeping one instruction body.
@@ -18,3 +18,5 @@ SkillHub adaptation version: `2.0.2`.
 - Preserved exact registry, coordinate, version, Agent target, authentication, and integrity boundaries.
 - Removed automatic public-registry fallback for exact installs and private discovery queries.
 - Required read-only launcher provenance checks and exact user confirmation before package-manager removal.
+- Added local targeting for Qoder Desktop, IDE, CLI and QwenWork, with shared-directory and scope checks.
+- Separated explicit QoderWake uploads and remote verification from local installation and management.

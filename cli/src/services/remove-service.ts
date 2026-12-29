@@ -1,4 +1,5 @@
 import { assertDirectTargetOwnership } from './inventory-ownership'
+import { matchesAgentFilter } from '../agents/detector'
 import { captureInstallInventory } from './inventory-cas'
 import { canonicalizeExistingPath } from '../platform/paths'
 import { rm, stat } from 'node:fs/promises'
@@ -47,9 +48,7 @@ export async function removeLocalSkill(options: RemoveLocalOptions): Promise<Rem
   }
 
   const targetsToRemove = items.flatMap(item => {
-    const targets = options.agents?.length
-      ? item.targets.filter(t => options.agents!.includes(t.agent))
-      : item.targets
+    const targets = item.targets.filter(t => matchesAgentFilter(t.agent, options.agents))
     return targets.map(target => ({ item, target }))
   })
   if (targetsToRemove.length === 0) {

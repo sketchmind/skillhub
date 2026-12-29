@@ -1,3 +1,5 @@
+import { allProfiles } from '../agents/detector'
+import { WAKER_AGENTS } from '../platform/qoderwake'
 import { printResult } from '../shared/output'
 import { EXIT } from '../shared/constants'
 import { CliError } from '../shared/errors'
@@ -43,16 +45,19 @@ export const commands = {
     examples: ['skillhub discover "Review a contract" --limit 5', 'skillhub discover "整理会议纪要" --locale zh --json']
   },
   install: {
-    summary: 'Install a skill locally',
-    usage: 'skillhub install <coordinate> [--scope <user|project>] [--namespace <slug>] [--version <v>] [--skill-id <id>] [--agent <profile>] [--dir <path>] [--force] [--registry <url>] [--token <token>] [--json]',
+    summary: 'Install a skill locally or upload it to a remote agent',
+    usage: 'skillhub install <coordinate> [--scope <user|project>] [--namespace <slug>] [--version <v>] [--skill-id <id>] [--agent <profile>] [--waker-id <id>] [--dir <path>] [--force] [--registry <url>] [--token <token>] [--json]',
+    agents: {
+      local: allProfiles.map(profile => profile.id).sort(),
+      remote: WAKER_AGENTS
+    },
     examples: [
       'skillhub install pdf-parser',
-      'skillhub install team/my-skill',
       'skillhub install team/my-skill --skill-id 123',
-      'skillhub install @team/my-skill',
+      'skillhub install @team/my-skill --scope user',
       'skillhub install team--my-skill',
-      'skillhub install pdf-parser --scope user',
-      'skillhub install pdf-parser --scope project --agent codex'
+      'skillhub install pdf-parser --scope project --agent codex',
+      'skillhub install pdf-parser --agent qoderwake --waker-id ag_example'
     ]
   },
   repository: {
@@ -143,6 +148,16 @@ export function formatCommandList(): string {
   return Object.entries(commands).map(([name, detail]) => `${name.padEnd(10)} ${detail.summary}`).join('\n')
 }
 
+export function formatInstallAgents(): string {
+  const { local, remote } = commands.install.agents
+  const lines = ['Local agents (repeatable):']
+  for (let i = 0; i < local.length; i += 6) {
+    lines.push(`  ${local.slice(i, i + 6).join(', ')}`)
+  }
+  lines.push('Remote agents (one --agent with --waker-id, no --scope, --dir or --force):', `  ${remote.join(', ')}`)
+  return lines.join('\n')
+}
+
 export async function helpCommand(args: string[]): Promise<string> {
   const json = args.includes('--json')
   const topic = args.find(arg => !arg.startsWith('--'))
@@ -166,6 +181,7 @@ export async function helpCommand(args: string[]): Promise<string> {
     return [
       `${topic} - ${detail.summary}`,
       `Usage: ${detail.usage}`,
+      ...(topic === 'install' ? [formatInstallAgents()] : []),
       'Examples:',
       ...detail.examples.map(example => `  ${example}`)
     ].join('\n')

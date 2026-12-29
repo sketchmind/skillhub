@@ -9,8 +9,7 @@ import { SkillHubClient } from '../clients/skillhub-client'
 import { InventoryStore, InventoryCommitUnknownError } from '../stores/inventory-store'
 import { CliError } from '../shared/errors'
 import { EXIT } from '../shared/constants'
-import { extractZip } from '../platform/archive'
-import { readBoundedResponseBody } from '../platform/download'
+import { downloadSkillPackage, extractVerifiedSkill } from './skill-package'
 import { canonicalizeExistingPath, pathsOverlap, pathExists } from '../platform/paths'
 import { diffSkillFiles, snapshotSkillDirectory } from './skill-fingerprint'
 import {
@@ -167,10 +166,7 @@ export async function installSkill(options: InstallOptions): Promise<InstallResu
   await options.transactionObserver?.beforeTargetMutation?.([...canonicalDirs])
   const client = options.client ?? new SkillHubClient(options.registry, options.token)
   const resolved = options.resolved ?? await client.resolve(options.namespace, options.slug, options.version, options.skillId)
-  const response = options.packageBytes ? new Response(options.packageBytes.slice().buffer) : resolved.downloadUrl
-    ? await client.downloadFromUrl(resolved.downloadUrl)
-    : await client.download(options.namespace, options.slug, resolved.version, options.skillId)
-  const buffer = await readBoundedResponseBody(response)
+  const buffer = await downloadSkillPackage(client, options, resolved, options.packageBytes)
 
   const staged: StagedInstall[] = []
   let preserveStaging = false
@@ -184,18 +180,8 @@ export async function installSkill(options: InstallOptions): Promise<InstallResu
       await mkdir(tempDir, { mode: 0o700 })
       try {
         await options.authorizeTargetMutation?.([tempDir], 'staging')
-        await extractZip(buffer, tempDir, { rejectInternalMetadata: true })
-
+        const snapshot = await extractVerifiedSkill(buffer, tempDir, resolved)
         const installedAt = new Date().toISOString()
-        const snapshot = await snapshotSkillDirectory(tempDir)
-        if (snapshot.fingerprint !== resolved.fingerprint) {
-          throw new CliError('downloaded skill fingerprint does not match the resolved release', EXIT.validation, {
-            coordinate: `@${options.namespace}/${options.slug}`,
-            expectedFingerprint: resolved.fingerprint,
-            actualFingerprint: snapshot.fingerprint,
-            next: 'retry the install after the registry release has been verified'
-          })
-        }
         await options.validateStagedSkill?.(tempDir)
         const metaDir = join(tempDir, '.skillhub')
         await options.authorizeTargetMutation?.([metaDir], 'staging')

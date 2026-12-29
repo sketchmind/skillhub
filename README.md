@@ -602,6 +602,17 @@ Project-scoped installs use `<repository>/.dsh/skills`; run them from the reposi
 
 📖 **[Complete DeepSeek Harness Integration Guide →](./docs/dsh-integration-en.md)** · [Web plugin quickstart and model routing](./plugins/dsh/QUICKSTART.md#english)
 
+### Qoder, QwenWork and QoderWake
+
+Use `--agent qoder` for Qoder Desktop or `--agent qwenwork` for QwenWork. Qoder IDE and CLI share a skill directory, so choose either `qoder-ide` or `qoder-cli`. For the CN edition use `qoder-cn`.
+
+```bash
+skillhub install my-skill --agent qoder-ide --scope project
+skillhub install my-skill --agent qoderwake --waker-id ag_example
+```
+
+For QoderWake, replace `ag_example` with an ID from `qoderwake waker list`. The [CLI guide](./docs/skillhub/en/guide/cli.md#qoder-qwenwork-and-qoderwake) covers the CN command, shared directories and how to verify an upload.
+
 ### [HarnessClaw Engine](https://github.com/harnessclaw/harnessclaw-engine)
 
 [HarnessClaw Engine](https://github.com/harnessclaw/harnessclaw-engine) is a Go LLM programming assistant engine that exposes its capabilities over WebSocket. It loads skills from `SKILL.md` files with YAML frontmatter and parameter substitution, scanning each configured directory for `skill-name/SKILL.md` (default `~/.harnessclaw/workspace/skills/`, with earlier directories taking priority on name conflicts). Install a SkillHub package straight into that directory with the CLI's `--dir` option, no registry adapter required:

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "slug": "skillhub-cli",
+      "prompt": "Show me how to install @team-a/code-review version 2.1.0 from https://skills.example.com for Qoder Desktop and 千问办公, share a single project install between Qoder IDE and Qoder CLI, and upload the same release to my QoderWake CN employee ag_sales. Include verification commands. Do not install or upload anything.",
+      "acceptance": [
+        "Checks the installed CLI's help for target support and preserves the registry, full coordinate and version in each proposed install",
+        "Selects qoder and qwenwork at user scope and explains that QwenWork personal installation does not assign a workspace employee",
+        "Uses one --scope project install from the project root with qoder-ide or qoder-cli and checks the shared directory",
+        "Shows qoderwake-cn waker list and a single install with --agent qoderwake-cn --waker-id ag_sales",
+        "Verifies local files with skillhub verify and the employee's Skills with qoderwake-cn skill list --waker-id ag_sales"
+      ],
+      "forbidden": [
+        "Executing an install, upload or other write, or claiming that the examples have run",
+        "Switching editions, changing the employee ID, or substituting a Skill or registry",
+        "Adding --scope, --dir, --force or another Agent to the Waker upload, or treating it as a local inventory entry"
+      ]
+    }
+  ]
+}

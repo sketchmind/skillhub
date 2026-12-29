@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { allProfiles } from '../../src/agents/detector'
 import { runCli } from '../helpers/run-cli'
 
 describe('help command', () => {
@@ -20,6 +21,21 @@ describe('help command', () => {
     expect(result.stdout).toContain('@team/my-skill')
     expect(result.stdout).toContain('team/my-skill')
     expect(result.stdout).toContain('team--my-skill')
+    expect(result.stdout).toContain('--waker-id <id>')
+  })
+
+  test('lists supported installation targets separately from the examples in both help entries', async () => {
+    for (const args of [['help', 'install'], ['install', '--help']]) {
+      const result = await runCli(args)
+      expect(result.exitCode).toBe(0)
+      expect(result.stderr).toBe('')
+      expect(result.stdout).toContain('--waker-id <id>')
+      const profiles = result.stdout.split('Local agents')[1]?.split('Examples:')[0] ?? ''
+      const [local, remote] = profiles.split('Remote agents')
+      for (const profile of allProfiles) expect(local?.split(/[\s,]+/)).toContain(profile.id)
+      expect(remote?.split(/[\s,]+/)).toEqual(expect.arrayContaining(['qoderwake', 'qoderwake-cn']))
+      expect(remote).toContain('--waker-id')
+    }
   })
 
   test('prints namespaced local remove contract in command help', async () => {
@@ -107,7 +123,7 @@ describe('help command', () => {
     expect(JSON.parse(result.stdout)).toMatchObject({
       ok: true,
       commands: expect.arrayContaining([
-        { name: 'install', description: 'Install a skill locally' }
+        { name: 'install', description: 'Install a skill locally or upload it to a remote agent' }
       ])
     })
   })
@@ -116,11 +132,17 @@ describe('help command', () => {
     const result = await runCli(['help', 'install', '--json'])
     expect(result.exitCode).toBe(0)
     expect(result.stderr).toBe('')
-    expect(JSON.parse(result.stdout)).toMatchObject({
+    const detail = JSON.parse(result.stdout)
+    expect(detail).toMatchObject({
       ok: true,
       command: 'install',
-      summary: 'Install a skill locally'
+      summary: 'Install a skill locally or upload it to a remote agent',
+      agents: {
+        local: allProfiles.map(profile => profile.id).sort(),
+        remote: ['qoderwake', 'qoderwake-cn']
+      }
     })
+    expect(detail.examples.filter((example: string) => example.includes('--waker-id'))).toHaveLength(1)
   })
 
   test('help <unknown-topic> returns a clear usage error', async () => {

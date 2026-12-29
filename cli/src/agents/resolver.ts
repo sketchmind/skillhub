@@ -3,7 +3,7 @@ import { CliError } from '../shared/errors'
 import { EXIT } from '../shared/constants'
 import { canonicalizeExistingPath, directoryExists } from '../platform/paths'
 import type { AgentCandidate } from './types'
-import { allProfiles, profileMap } from './detector'
+import { detectableProfiles, profileMap } from './detector'
 
 export interface ResolveInstallTargetOptions {
   cwd: string
@@ -29,13 +29,12 @@ export async function resolveInstallTargets(options: ResolveInstallTargetOptions
     return [{ agent: 'custom', rootDir: options.dir, scope: 'user', source: 'explicit' }]
   }
 
-  if (options.scope !== undefined) {
-    return resolveScopedTargets(options, agentList)
-  }
-
   if (agentList.length > 0) {
-    const resolved = await resolveExplicitAgents(agentList, options.cwd, options.home ?? homedir())
+    const resolved = await resolveExplicitAgents(agentList, options.cwd, options.home ?? homedir(), options.scope)
     return dedupeByRoot(resolved)
+  }
+  if (options.scope !== undefined) {
+    return resolveScopedTargets(options, options.scope)
   }
   const detected = options.detected ?? await detectAll(options.cwd, options.home ?? '')
   if (detected.length === 1) return detected
@@ -53,22 +52,15 @@ export async function resolveInstallTargets(options: ResolveInstallTargetOptions
 
 async function resolveScopedTargets(
   options: ResolveInstallTargetOptions,
-  agentList: string[]
+  scope: 'user' | 'project'
 ): Promise<AgentCandidate[]> {
-  const scope = options.scope!
   const scopedHome = options.home ?? homedir()
+  const detected = options.detected !== undefined
+    ? options.detected.filter(c => c.scope === scope)
+    : await generateScopedCandidates(scope, options.cwd, scopedHome)
+  let candidates = await dedupeByRoot(detected)
 
-  let candidates: AgentCandidate[]
-  if (agentList.length > 0) {
-    candidates = await resolveExplicitAgents(agentList, options.cwd, scopedHome, scope)
-  } else if (options.detected !== undefined) {
-    candidates = options.detected.filter(c => c.scope === scope)
-  } else {
-    candidates = await generateScopedCandidates(scope, options.cwd, scopedHome)
-  }
-  candidates = await dedupeByRoot(candidates)
-
-  if (scope === 'user' && agentList.length === 0 && options.interactive && !options.json) {
+  if (scope === 'user' && options.interactive && !options.json) {
     candidates = await dedupeByRoot([
       ...candidates,
       {
@@ -102,7 +94,7 @@ async function generateScopedCandidates(
   home: string
 ): Promise<AgentCandidate[]> {
   const results: AgentCandidate[] = []
-  for (const profile of allProfiles) {
+  for (const profile of detectableProfiles) {
     const roots = scope === 'user' ? profile.userRoots(home) : profile.projectRoots(cwd)
     for (const root of roots) {
       if (await directoryExists(root)) {
@@ -115,7 +107,7 @@ async function generateScopedCandidates(
 
 async function detectAll(cwd: string, home: string): Promise<AgentCandidate[]> {
   const results: AgentCandidate[] = []
-  for (const profile of allProfiles) {
+  for (const profile of detectableProfiles) {
     const candidates = await profile.detectInstalled(cwd, home)
     results.push(...candidates)
   }

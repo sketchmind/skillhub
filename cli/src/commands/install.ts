@@ -5,6 +5,8 @@ import { SkillHubClient } from '../clients/skillhub-client'
 import { assertRegistryCapability, EXACT_ADDRESSING_CAPABILITY } from '../services/capability-service'
 import { installSkill } from '../services/install-service'
 import { resolveInstallTargets } from '../agents/resolver'
+import { WAKER_AGENTS } from '../platform/qoderwake'
+import { installToWaker } from '../services/qoderwake-service'
 import { CliError } from '../shared/errors'
 import { EXIT } from '../shared/constants'
 import { resolveSkillName } from '../shared/skill-name-parser'
@@ -19,6 +21,7 @@ export interface InstallCommandOptions {
   /** Exact Skill record to install when the slug is ambiguous (REQ-ADDR-02). */
   skillId?: string | undefined
   agent?: string[] | undefined
+  wakerId?: string | undefined
   dir?: string | undefined
   scope?: string | undefined
   force?: boolean | undefined
@@ -74,11 +77,32 @@ export async function defaultPromptScope(): Promise<'user' | 'project'> {
   return scope
 }
 
+function resolveWaker(options: InstallCommandOptions) {
+  const agent = WAKER_AGENTS.find(id => options.agent?.includes(id))
+  if (!agent) {
+    if (options.wakerId !== undefined) {
+      throw new CliError(`--waker-id requires --agent ${WAKER_AGENTS.join(' or ')}`, EXIT.usage)
+    }
+    return
+  }
+  if (options.agent?.length !== 1 || options.scope !== undefined || options.dir !== undefined || options.force) {
+    throw new CliError('QoderWake requires one --agent and cannot use --scope, --dir or --force', EXIT.usage)
+  }
+  const wakerId = options.wakerId
+  if (!wakerId || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(wakerId)) {
+    throw new CliError('QoderWake requires a valid --waker-id', EXIT.usage, {
+      next: `run ${agent} waker list to find the Waker ID`
+    })
+  }
+  return { agent, wakerId }
+}
+
 export async function installCommand(
   skillNameArg: string,
   options: InstallCommandOptions,
   deps: InstallCommandDeps = {}
 ): Promise<string> {
+  const waker = resolveWaker(options)
   const isTTYFn = deps.isTTY ?? (() => computeStrictIsTTY({
     stdinIsTTY: process.stdin.isTTY === true,
     stdoutIsTTY: process.stdout.isTTY === true,
@@ -103,6 +127,23 @@ export async function installCommand(
   }
 
   const { namespace, slug } = resolveSkillName(skillNameArg, options.namespace)
+
+  if (waker) {
+    const { release, warnings } = await installToWaker(new SkillHubClient(registry, token), {
+      namespace, slug, version: options.version, skillId: options.skillId
+    }, waker)
+    if (options.json) {
+      return JSON.stringify({
+        ok: true, namespace, slug, version: release.version, installed: [waker],
+        ...(release.githubSource ? { githubSource: release.githubSource } : {}),
+        ...(warnings.length ? { warnings } : {})
+      })
+    }
+    return [
+      `Uploaded ${namespace}/${slug}@${release.version} -> ${waker.wakerId} (${waker.agent})`,
+      ...warnings.map(warning => `Warning: ${warning}`)
+    ].join('\n')
+  }
 
   const resolveTargets = deps.resolveInstallTargets ?? resolveInstallTargets
   const targets = await resolveTargets({

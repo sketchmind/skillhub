@@ -11,7 +11,7 @@ import { resolveEffectiveScope, defaultPromptScope, type InstallCommandOptions }
 import { planRepositoryUpgrades, executeRepositoryUpgrades } from '../services/repository-upgrade-service'
 import { renderUpgradePlan, renderUpgradeResult } from './upgrade'
 
-export type RepositoryCommandOptions = Omit<InstallCommandOptions, 'force' | 'version' | 'namespace'> & { check?: boolean }
+export type RepositoryCommandOptions = Omit<InstallCommandOptions, 'force' | 'version' | 'namespace' | 'wakerId'> & { check?: boolean }
 
 export async function repositoryCommand(action: string, repositoryId: string, options: RepositoryCommandOptions): Promise<string> {
   if (!['install', 'check', 'upgrade'].includes(action)) throw new CliError('repository action must be "install", "check" or "upgrade"', EXIT.usage)

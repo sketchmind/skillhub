@@ -35,6 +35,20 @@ afterEach(() => {
 const { resolveInstallTargets } = await import('../../../src/agents/resolver')
 
 describe('resolveInstallTargets interactive prompt', () => {
+  test('keeps the shared directory generic and offers each native user root once', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'skillhub-qoder-resolver-'))
+    try {
+      for (const dir of ['.agents', '.qoder', '.qoder-cn', '.qwenworkcn']) {
+        await mkdir(join(home, dir, 'skills'), { recursive: true })
+      }
+      await resolveInstallTargets({ cwd: '/repo', home, scope: 'user', json: false, interactive: true })
+      expect(renderedChoices.map(c => c.value.agent).sort()).toEqual(['generic', 'qoder-cn', 'qoder-ide', 'qwenwork'])
+      expect(renderedChoices.find(c => c.value.agent === 'generic')?.title).toBe(`generic (${home}/.agents/skills)`)
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
   test('renders AStudio by display name when its directory was detected', async () => {
     const home = await mkdtemp(join(tmpdir(), 'skillhub-astudio-resolver-'))
     const nativeRootDir = join(home, '.acode', 'skills')

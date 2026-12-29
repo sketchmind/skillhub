@@ -180,6 +180,10 @@ skillhub discover "Turn meeting notes into assigned action items" --limit 5 --so
 
 ## 📥 Install Skills
 
+Run `skillhub help install` or `skillhub install --help` to see the supported local and
+remote profiles. For scripts, `skillhub help install --json` lists their IDs in
+`agents.local` and `agents.remote`.
+
 The install coordinate accepts a bare slug or any of the equivalent namespace
 forms below:
 
@@ -225,8 +229,8 @@ skillhub install pdf-parser --agent pi
 # Install to DeepSeek Harness (use --scope project from the repository root for project skills)
 skillhub install pdf-parser --agent dsh
 
-# Install to multiple Agents
-skillhub install pdf-parser --agent codex --agent claude-code
+# Install once per distinct user directory
+skillhub install pdf-parser --scope user --agent codex --agent claude-code
 
 # Install to custom directory
 skillhub install pdf-parser --dir ~/.claude/skills
@@ -235,13 +239,46 @@ skillhub install pdf-parser --dir ~/.claude/skills
 skillhub install pdf-parser --force
 ```
 
+### Qoder, QwenWork and QoderWake
+
+Check `skillhub help install` for these profiles in your installed CLI. Choose a destination for each Skill.
+
+```bash
+skillhub install pdf-parser --agent qoder
+skillhub install pdf-parser --agent qwenwork
+skillhub install pdf-parser --agent qoder-ide --scope project
+skillhub install pdf-parser --agent qoder-cli
+skillhub install pdf-parser --agent qoder-cn
+```
+
+- [Qoder Desktop](https://docs.qoder.com/qoder/skills) reads the shared user directory `~/.agents/skills`. Other agents can read it too. Select `qoder` explicitly to record that name. Automatic detection keeps the shared fallback labeled `generic`.
+- [QwenWork](https://docs.qwenwork.cn/features/skills) targets the personal desktop directory. Skills for a [collaboration space](https://docs.qwenwork.cn/desktop/collaboration) are managed separately.
+- [Qoder IDE](https://docs.qoder.com/extensions/skills) and [Qoder CLI](https://docs.qoder.com/cli/Skills) share a directory. Install once. If both are selected, SkillHub records the first ID. Detection labels the shared root `qoder-ide`. Either filter matches both IDs, including for upgrades and removal. Use `qoder-cn` for the [CN edition](https://docs.qoder.cn/user-guide/skills). It has a separate user directory and inventory label. For project scope, run from the project root. Both editions use `.qoder/skills`.
+- Check local files with `skillhub verify --agent qoder-ide` (substitute the chosen profile). Open a new session in the client and check the Skill list.
+
+#### Upload a Skill to a Waker
+
+Install and sign in to the [QoderWake CLI](https://docs.qoder.com/qoderwake/cli-reference). For [QoderWake CN](https://docs.qoder.cn/qoderwake/cli-reference), replace `qoderwake` with `qoderwake-cn` in all three commands. Select the intended Waker and replace `ag_example` with its ID.
+
+```bash
+qoderwake waker list
+skillhub install @team/report --agent qoderwake --waker-id ag_example
+qoderwake skill list --waker-id ag_example
+```
+
+SkillHub downloads and verifies a single release, then passes its ZIP to the selected CLI. Check the target Waker's permissions and try a new conversation. Each upload requires a separate command. Omit `--dir`, `--scope`, `--force` and additional agents. You can still select a registry, namespace, version and exact Skill ID.
+
+A successful upload reports `wakerId` instead of `dir` in `installed[]` with `--json`. QoderWake manages versions, activation and removal. The upload creates no local SkillHub inventory entry. Check the Waker before retrying an interrupted upload.
+
+Run the lookup, upload and verification in the same Qoder environment. If temporary files remain after a successful upload, remove the directory named in the warning. Do not repeat the upload just to retry cleanup.
+
 ### Install Target Resolution
 
-The CLI determines the installation location using the following logic:
+The following rules determine the local installation directory.
 
 1. If `--dir` is specified: Install to that directory, agent marked as `custom`. `--dir` is mutually exclusive with `--scope` and `--agent`.
 2. If `--scope user|project` is specified: Limit detection to the chosen scope.
-   - With `--agent <profile>`: Install to that profile's user or project skills directory directly.
+   - With one or more `--agent <profile>` options, install directly to every distinct directory in the selected scope. Profiles sharing a directory use the first selected ID.
    - Without `--agent`: Detect existing skills directories within the chosen scope only. In interactive user scope, the `generic` target (`<home>/.agents/skills/`) is always also offered and can be selected alone or together with detected targets.
    - No detected directory in the chosen scope → Fallback to `<home>/.agents/skills/` for `--scope user` or `<cwd>/.agents/skills/` for `--scope project`.
 3. If `--agent` is specified (no `--scope`): Install to the corresponding Agent's skills directory (existing behaviour, unchanged).
@@ -253,7 +290,7 @@ The CLI determines the installation location using the following logic:
 
 ### Install Paths
 
-Most Agents have both project-level and user-level skills directories. Use `--scope user|project` to control which one is used. AStudio uses its fixed user-level directory only.
+Most Agents have both project-level and user-level skills directories. Use `--scope user|project` to control which one is used. AStudio, Qoder Desktop and QwenWork support user scope only.
 
 | Agent | Project-level Path | User-level Path |
 |-------|-------------------|-----------------|
@@ -274,6 +311,10 @@ Most Agents have both project-level and user-level skills directories. Use `--sc
 | `opencode` | `<project>/.opencode/skills/` | `~/.config/opencode/skills/` |
 | `kilo` | `<project>/.kilo/skills/` | `~/.kilo/skills/` |
 | `pi` (Pi) | `<project>/.pi/skills/` | `~/.pi/agent/skills/` |
+| `qoder` (Desktop) | User only | `~/.agents/skills/` (shared) |
+| `qoder-ide`, `qoder-cli` | `<project>/.qoder/skills/` | `~/.qoder/skills/` |
+| `qoder-cn` (IDE / CLI) | `<project>/.qoder/skills/` | `~/.qoder-cn/skills/` |
+| `qwenwork` (千问办公) | User only | `~/.qwenworkcn/skills/` |
 | `zcode` | `<project>/.zcode/skills/` | `~/.zcode/skills/` |
 | _fallback_ | `<project>/.agents/skills/` | `~/.agents/skills/` |
 
@@ -715,14 +756,14 @@ Update mechanism:
 
 | Command | Description |
 |---------|-------------|
-| `skillhub help [command]` | Display help information |
+| `skillhub help [command] [--json]` | Display help information |
 | `skillhub version [--json]`, `skillhub --version`, `skillhub -v` | Display CLI version |
 | `skillhub login [--no-open] [--token <token>] [--registry <url>] [--json]` | Log in with OAuth Device Flow or an API token |
 | `skillhub logout [--registry <url>] [--json]` | Remove token for specified registry |
 | `skillhub whoami [--registry <url>] [--token <token>] [--json]` | Validate current token and display user information |
 | `skillhub search [query] [--registry <url>] [--token <token>] [--limit <n>] [--json]` | Search published skills |
 | `skillhub discover <task> [--registry <url>] [--token <token>] [--limit <n>] [--top-k <n>] [--cursor <cursor>] [--locale <tag>] [--namespace <slug>] [--source <source>] [--json]` | Discover installable skill versions for a task |
-| `skillhub install <coordinate> [--scope <user\|project>] [--namespace <slug>] [--version <v>] [--skill-id <id>] [--agent <profile>] [--dir <path>] [--force] [--registry <url>] [--token <token>] [--json]` | Install a skill |
+| `skillhub install <coordinate> [--scope <user\|project>] [--namespace <slug>] [--version <v>] [--skill-id <id>] [--agent <profile>] [--waker-id <id>] [--dir <path>] [--force] [--registry <url>] [--token <token>] [--json]` | Install locally or upload to one Waker |
 | `skillhub upgrade <coordinate...> [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--check] [--force] [--json]` | Upgrade explicitly selected installed skills |
 | `skillhub outdated [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--json]` | List installed skills with newer registry versions (read-only) |
 | `skillhub list [--agent <profile>] [--dir <path>] [--registry <url>] [--json]` | List installed skills |

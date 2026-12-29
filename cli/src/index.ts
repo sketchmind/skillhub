@@ -2,7 +2,7 @@
 import { cac } from 'cac'
 import { doctorCommand } from './commands/doctor'
 import { healthCommand, type HealthCommandOptions } from './commands/health'
-import { commands, formatCommandList, helpCommand } from './commands/help'
+import { commands, formatCommandList, formatInstallAgents, helpCommand } from './commands/help'
 import { installCommand, type InstallCommandOptions } from './commands/install'
 import { listCommand, type ListCommandOptions } from './commands/list'
 import { loginCommand } from './commands/login'
@@ -289,24 +289,34 @@ cli
   .action((task: string, options: DiscoveryCommandOptions) => runCommand(() => discoverCommand(task, options), Boolean(options.json)))
 
 cli
-  .command('install <coordinate>', 'Install a skill locally')
+  .command('install <coordinate>', commands.install.summary)
   .option('--namespace <slug>', 'Namespace for a bare skill slug')
   .option('--version <v>', 'Version')
   .option('--skill-id <id>', 'Select an exact Skill record when the slug is ambiguous')
   .option('--scope <scope>', 'Install scope: user or project')
-  .option('--agent <profile>', 'Agent profile (repeatable)')
+  .option('--agent <profile>', 'Agent profile (repeatable for local installs)')
+  .option('--waker-id <id>', 'Waker ID for the selected remote agent')
   .option('--dir <path>', 'Install directory')
   .option('--force', 'Overwrite existing')
   .option('--registry <url>', 'Registry URL')
   .option('--token <token>', 'API token')
   .option('--json', 'Output JSON')
   .action((slug: string, options: InstallCommandOptions & { agent?: string | string[] }) => {
-    return runCommand(() => installCommand(slug, {
-      ...options,
-      version: rawStringOption(process.argv.slice(2), '--version'),
-      skillId: rawStringOption(process.argv.slice(2), '--skill-id', '--skillId'),
-      agent: toArray(options.agent)
-    }), Boolean(options.json))
+    return runCommand(() => {
+      const argv = process.argv.slice(2)
+      const wakerId = rawStringOption(argv, '--waker-id', '--wakerId')
+      // cac only passes the first positional to this action and stores words after -- separately.
+      if (wakerId !== undefined && (cli.args.length !== 1 || cli.options['--']?.length)) {
+        throw new CliError('QoderWake requires exactly one skill coordinate and one --waker-id', EXIT.usage)
+      }
+      return installCommand(slug, {
+        ...options,
+        version: rawStringOption(argv, '--version'),
+        skillId: rawStringOption(argv, '--skill-id', '--skillId'),
+        wakerId,
+        agent: toArray(options.agent)
+      })
+    }, Boolean(options.json))
   })
 
 cli
@@ -503,7 +513,9 @@ cli
     }), Boolean(options.json))
   })
 
-cli.help()
+cli.help(sections => {
+  if (cli.matchedCommandName === 'install') sections.push({ body: formatInstallAgents() })
+})
 
 if (import.meta.main) {
   const args = process.argv.slice(2)

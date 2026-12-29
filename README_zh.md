@@ -496,6 +496,17 @@ skillhub install my-skill --agent dsh --scope user
 
 📖 **[完整 DeepSeek Harness 集成指南 →](./docs/dsh-integration.md)** · [Web 插件快速上手与模型路由](./plugins/dsh/QUICKSTART.md#中文)
 
+### Qoder、千问办公和 QoderWake
+
+Qoder 桌面端使用 `--agent qoder`，千问办公使用 `--agent qwenwork`。Qoder IDE 与 CLI 共用技能目录，国际版可选 `qoder-ide` 或 `qoder-cli`，国内版使用 `qoder-cn`。
+
+```bash
+skillhub install my-skill --agent qoder-ide --scope project
+skillhub install my-skill --agent qoderwake-cn --waker-id ag_example
+```
+
+使用 QoderWake 国内版时，将 `ag_example` 换成 `qoderwake-cn waker list` 返回的目标员工 ID。国际版命令、目录和验证方式见 [CLI 使用指南](./docs/skillhub/guide/cli.md#qoder-系列与千问办公)。
+
 ### [HarnessClaw Engine](https://github.com/harnessclaw/harnessclaw-engine)
 
 [HarnessClaw Engine](https://github.com/harnessclaw/harnessclaw-engine) 是基于 Go 的 LLM 编程助手引擎，通过 WebSocket 协议对外提供能力。它从 `SKILL.md` 文件加载技能，支持 YAML frontmatter 与参数替换，并按配置顺序扫描各目录下的 `skill-name/SKILL.md`（默认 `~/.harnessclaw/workspace/skills/`，靠前的目录在重名时优先）。通过 SkillHub CLI 的 `--dir` 参数即可把技能包直接安装到该目录，无需新增 registry 适配器：

@@ -1,4 +1,5 @@
 import { assertDirectTargetOwnership } from './inventory-ownership'
+import { matchesAgentFilter } from '../agents/detector'
 import { isAbsolute, relative, resolve } from 'node:path'
 import { realpathSync } from 'node:fs'
 import { canonicalizeExistingPath, pathExists } from '../platform/paths'
@@ -411,7 +412,7 @@ export async function inspectTargets(item: InventoryItem, targets: InventoryTarg
 }
 
 export function matchesTargetFilters(target: InventoryTarget, agents?: string[], dir?: string): boolean {
-  if (agents?.length && !agents.includes(target.agent)) return false
+  if (!matchesAgentFilter(target.agent, agents)) return false
   if (!dir) return true
   // Windows can expose the same directory as a short (8.3) and a long path, and drive-letter
   // case may differ. Compare canonical paths, then compare case-insensitively on Windows.

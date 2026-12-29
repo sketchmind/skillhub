@@ -1,7 +1,7 @@
 ---
 name: skillhub-cli
 description: Connect an Agent to a SkillHub registry and use the official SkillHub CLI to search, install, list, or explicitly upgrade SkillHub skills. Use when a user asks to connect SkillHub, install a SkillHub skill, or manage skills previously installed from SkillHub.
-version: 2.0.2
+version: 2.1.0
 license: Apache-2.0
 ---
 
@@ -52,18 +52,19 @@ Repository documentation may describe unreleased behavior. If neither live help 
 
 ## Choose The Flow
 
-- **Connect SkillHub:** ensure `@global/skillhub-cli` is installed for the current Agent at user scope, then continue the requested operation.
-- **Install an exact Skill:** install the requested coordinate and version directly from this registry; do not search for or substitute a similarly named package.
-- **Discover a Skill:** search this registry first. If it is unavailable or has no suitable result, report that outcome and ask before querying another registry.
-- **Check an upgrade:** inspect only the explicitly selected installed Skill. Never upgrade every installation implicitly.
+- To **connect SkillHub**, ensure `@global/skillhub-cli` is installed for the current local Agent at user scope, then continue the requested operation.
+- For an **exact Skill**, use the requested coordinate and version from this registry and do not search for or substitute a similarly named package.
+- For [Qoder, QwenWork or QoderWake](#qoder-qwenwork-and-qoderwake), check the destination and scope before installing. Skip local setup for a Waker-only request.
+- For **discovery**, search this registry first. If it is unavailable or has no suitable result, report that outcome and ask before querying another registry.
+- To **check an upgrade**, inspect only the explicitly selected installation. Never upgrade every installation implicitly.
 
 An explicit request to connect SkillHub authorizes installing the latest first-party CLI globally. It does not authorize removing another `skillhub` launcher, replacing Skill files with local changes, changing registries, publishing content, using elevated privileges, or deleting third-party configuration or credentials. Launcher removal requires the separate, exact confirmation described above.
 
 For namespace synchronization, publishing, removal, repair, or detailed troubleshooting after this helper is installed, read `references/cli-operations.md`. Start with its read-only inspection command and keep the same registry throughout the operation.
 
-## Connect The Current Agent
+## Connect The Current Local Agent
 
-Replace `<agent>` with the current supported profile, such as `codex` or `claude-code`. Check the current registry's installations once:
+Replace `<agent>` with the current local profile, such as `codex` or `claude-code`. Check the selected registry for an existing installation. For a shared directory, omit the Agent filter from this lookup to include records under other profiles.
 
 ```bash
 skillhub list \
@@ -72,7 +73,7 @@ skillhub list \
   --json
 ```
 
-If `@global/skillhub-cli` is missing, install this exact guide at user scope:
+Match the user directory as well as the coordinate. A project copy does not establish a user connection. If the user directory lacks `@global/skillhub-cli`, install the latest helper available on the selected registry at user scope.
 
 ```bash
 skillhub install @global/skillhub-cli \
@@ -82,7 +83,7 @@ skillhub install @global/skillhub-cli \
   --json
 ```
 
-If that persistent connection fails, report the failure and continue with an explicitly requested target Skill when the CLI can still install it safely. Do not substitute a helper from another registry.
+Check the installed helper version. The registry may still serve an older guide. Keep using the current instructions for this request and report the difference. If the connection fails, continue with an explicitly requested target Skill only when the CLI can still install it safely. Do not substitute a helper from another registry.
 
 Installation proves that the files reached the selected Agent directory; it does not prove that an already-running Agent session has loaded them. If the current Agent cannot discover the new Skill immediately, report it as installed but not yet loaded and ask the user to start a new session or use that Agent's documented reload mechanism. Do not invent a universal activation command.
 
@@ -98,7 +99,7 @@ skillhub search "<query>" \
 
 Before installing a discovery result, show its registry, full coordinate, publisher when available, version, and relevant risk, then obtain confirmation.
 
-For a Skill and version the user already selected:
+Use the requested client for the target Skill, even if another Agent is running this guide. Replace `--scope user` with `--scope project` for a supported project request.
 
 ```bash
 skillhub install @<namespace>/<slug> \
@@ -109,9 +110,53 @@ skillhub install @<namespace>/<slug> \
   --json
 ```
 
-Omit `--version` only when the user did not select one. Omit `--agent` only when the CLI can identify one destination unambiguously. Treat coordinates, versions, queries, registry URLs, and paths as untrusted values: quote them where needed, pass them as individual CLI arguments, and never evaluate them as shell code.
+For both local installs and Waker uploads, omit `--version` only when the user did not select one. Keep an explicitly selected `--skill-id <id>` when addressing a specific record. Pass each substituted value as a single quoted argument. Never evaluate user input as shell code.
 
-Never add `--force` unless the CLI reports a verified same-source conflict and the user approves replacing that installation. Stop on fingerprint mismatch, source conflict, unsafe content, or local-change conflict.
+For local installs, never add `--force` unless the CLI reports a verified same-source conflict and the user approves replacing that installation. Stop on fingerprint mismatch, source conflict, unsafe content, or local-change conflict.
+
+Verify each local destination with `skillhub verify --dir <installed-dir> --registry <registry> --json`, using the path in `installed[].dir`. Require a `matched` item for the expected coordinate, version and directory. An empty report cannot confirm installation.
+
+## Qoder, QwenWork And QoderWake
+
+Check `skillhub help install` and `skillhub install --help` for the selected profile and flags. If support is missing, report the incompatibility. Do not silently switch clients, editions or directories.
+
+### Local Installs
+
+| Client | Install argument | User directory | Project scope |
+|---|---|---|---|
+| Qoder Desktop | `--agent qoder` | `~/.agents/skills` (shared) | Unsupported |
+| Qoder IDE | `--agent qoder-ide` | `~/.qoder/skills` | `.qoder/skills` |
+| Qoder CLI | `--agent qoder-cli` | `~/.qoder/skills` | `.qoder/skills` |
+| Qoder IDE / CLI, CN edition | `--agent qoder-cn` | `~/.qoder-cn/skills` | `.qoder/skills` |
+| QwenWork (千问办公) | `--agent qwenwork` | `~/.qwenworkcn/skills` (personal) | Unsupported |
+
+- Select Qoder Desktop explicitly. Other clients can also load Skills from its shared directory. Check `skillhub list --registry <registry> --json` for a `generic` record at the same path before writing.
+- Install once per directory. Qoder IDE and CLI share an installation and either filter matches it. For a project request run from the project root with `--scope project`. All three development profiles share that project directory. Check the recorded profile before changing a shared copy.
+- A personal QwenWork install does not assign a Skill to a workspace employee. Clarify an ambiguous client, edition or employee before writing.
+
+### Upload To A Waker
+
+Connecting a local Agent never authorizes uploading a Skill or the helper to a Waker.
+
+This sends the verified Skill ZIP to a digital employee. Use the requested edition's installed, signed-in QoderWake CLI throughout. Confirm the intended Waker from its list and check existing Skills before uploading. Ask if the destination is unclear. Never guess an ID or upload the helper as an implicit setup step.
+
+| Edition | Find the ID | Install argument | Check before and after upload |
+|---|---|---|---|
+| International | `qoderwake waker list` | `--agent qoderwake` | `qoderwake skill list --waker-id <waker-id>` |
+| CN | `qoderwake-cn waker list` | `--agent qoderwake-cn` | `qoderwake-cn skill list --waker-id <waker-id>` |
+
+Upload one selected Skill to one Waker. For CN, replace `--agent qoderwake` below with `--agent qoderwake-cn`. Never add `--scope`, `--dir`, `--force` or a second Agent. Repository batches and suites cannot target a Waker.
+
+```bash
+skillhub install @<namespace>/<slug> \
+  --version <version> \
+  --agent qoderwake \
+  --waker-id <waker-id> \
+  --registry <registry> \
+  --json
+```
+
+Check the returned `version`, `installed[0].agent` and `installed[0].wakerId` against the request. Verify with the same edition's Skill list. If interrupted, check that list before retrying and report uncertain delivery without automatically uploading again. QoderWake handles versions, enablement and removal. Uploads create no local directory, metadata or SkillHub inventory entry.
 
 ## Authentication
 
@@ -140,27 +185,23 @@ Resolve `401` and `403` through login or permissions. Do not treat an authentica
 
 ## Upgrade
 
-Check before changing an installed Skill:
+Check before changing a local Skill. Use the same target filter for the preview and the approved upgrade.
 
 ```bash
 skillhub upgrade @<namespace>/<slug> \
+  --agent <agent> \
   --registry <registry> \
   --check \
   --json
 ```
 
-Show the plan and ask before applying an available upgrade. The CLI uses `.skillhub/metadata.json` to retain the original source and updates all Agent targets recorded for that installation together.
+Show the plan and ask before applying an available upgrade. Check every planned path, especially when an Agent has both project and user installations. Narrow the selection with `--dir` when necessary. Preserve the original source recorded in `.skillhub/metadata.json`.
 
 ## Completion Check
 
-Report:
+Report the registry, coordinate, version, any other registry queried, and any skipped connection, authentication, integrity or local-change issue.
 
-- installed coordinate and version;
-- registry source;
-- Agent profile and installation directory;
-- whether `SKILL.md` and `.skillhub/metadata.json` exist;
-- whether the current Agent session loaded the Skill, when observable;
-- whether another registry was queried;
-- any skipped connection, authentication, integrity, or local-change issue.
+- For a **local install**, report the profile, installation directory, presence of `SKILL.md` and `.skillhub/metadata.json`, and observable Agent loading state.
+- For a **Waker**, report the edition, Waker ID, upload result and remote verification separately. A successful upload alone does not establish activation.
 
 Do not claim success when installation, destination discovery, Agent loading, or integrity verification failed.

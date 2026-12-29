@@ -16,7 +16,8 @@ write unless the user's current request already names that exact action and targ
 
 | Task | Inspect first | Write |
 |---|---|---|
-| Install | `search`, `list` | `install` |
+| Local install | `list` and, for discovery only, `search` | `install` |
+| QoderWake upload | Matching edition's `waker list` and `skill list --waker-id <waker-id>` | Single `install` with the selected Waker ID |
 | Upgrade | `list`, `upgrade --check` | `upgrade` |
 | Namespace sync | `sync status`, `sync diff`, `sync pull --check` | selected `sync pull` or `sync push` |
 | Publish | inspect package, `publish --dry-run` | `publish` |
@@ -33,26 +34,60 @@ Accepted coordinates include `slug`, `namespace/slug`, `@namespace/slug`, and
 `namespace--slug`. A bare slug resolves to `global` unless `--namespace` selects another namespace.
 Use a full coordinate when known.
 
-Use an Agent profile reported by live help and repeat `--agent` for multiple targets. For an
+For local installs, repeat `--agent` only for distinct destinations with the same scope. For an
 unsupported Agent, use an absolute `--dir` selected by the user. Do not combine `--dir` with
 `--scope` or `--agent`.
 
-After installation, run `list` with the same registry and Agent filter. Confirm the installed
-version and that both `SKILL.md` and `.skillhub/metadata.json` exist.
+After a local install, run `list` with the same registry and Agent filter. Match the version and
+`installDir` and confirm that both `SKILL.md` and `.skillhub/metadata.json` exist.
+
+## Qoder, QwenWork And QoderWake
+
+### Local Installs
+
+For Qoder Desktop (`qoder`) check the unfiltered registry list for a `generic` record at the
+same shared path. Qoder IDE and CLI (`qoder-ide`, `qoder-cli`) match each other's records.
+The first selected profile is recorded once per directory. Check the actual path before
+upgrading or removing a shared copy because the change affects both clients. The CN edition
+(`qoder-cn`) has its own user directory but shares the project path. QwenWork (`qwenwork`)
+and Qoder Desktop support user scope only.
+
+### Verify A QoderWake Upload
+
+Use the upload instructions in `SKILL.md` for a single Skill and Waker. The selected
+`qoderwake` or `qoderwake-cn` CLI needs its own login. Keep the same edition and ID throughout.
+Check the result's `installed[0].wakerId` and run the matching command, including after an
+interrupted upload before deciding whether to retry.
+
+| Edition | Verify on the employee |
+|---|---|
+| International | `qoderwake skill list --waker-id <waker-id>` |
+| CN | `qoderwake-cn skill list --waker-id <waker-id>` |
+
+If the Skill is listed but unavailable, check its enablement and the employee's permissions
+in QoderWake. Use QoderWake for changes to the uploaded copy. Local `list`, `verify`, `upgrade`,
+`remove` and `doctor` cannot inspect or repair a Waker. Never use `remove --remote` for this task.
 
 ## Upgrade An Installed Skill
 
-Upgrade only explicitly named, SkillHub-managed installations. There is no implicit upgrade-all:
+Upgrade only explicitly named, SkillHub-managed local installations. Replace `<agent>` with
+the selected profile and use the same filter for inspection, preview and upgrade.
 
 ```bash
-skillhub list --registry <registry> --json
-skillhub upgrade '@team/code-review' --registry <registry> --check --json
-skillhub upgrade '@team/code-review' --registry <registry>
+skillhub list --agent <agent> --registry <registry> --json
+skillhub upgrade '@team/code-review' --agent <agent> --registry <registry> --check --json
 ```
 
-Show the check plan before writing. Without approved `--force`, local changes block replacement.
-Never bypass a downgrade, source conflict, unmanaged directory, fingerprint mismatch, or partial
-target selection that cannot preserve one shared version.
+Show the plan and check every target's version and path. If the preview selects too many
+paths, add `--dir <path>` to narrow it and keep that filter when applying the approved plan.
+Without approved `--force`, local changes block replacement.
+Never bypass a downgrade, source conflict, unmanaged directory or fingerprint mismatch.
+
+Apply only the approved upgrade.
+
+```bash
+skillhub upgrade '@team/code-review' --agent <agent> --registry <registry>
+```
 
 ## Synchronize A Namespace Workspace
 
@@ -135,5 +170,6 @@ and retained backup. It does not resolve conflicting installed versions for the 
 | Inventory stale | Run `doctor`, review its result, and keep its backup. |
 | Registry error | Preserve the public message and `requestId`; do not guess the server-side cause. |
 
-Report the registry, coordinate and version, Agent, scope or directory, preview performed, files
-changed, and verification result. For publish and sync push, report the actual lifecycle status.
+Report the registry, coordinate, version, Agent, preview and verification result. Include the
+local scope, path and files changed or the Waker ID and remote status, as applicable. For
+publish and sync push, report the actual lifecycle status.

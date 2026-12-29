@@ -2,6 +2,16 @@
 
 All notable CLI behavior changes are documented in this file.
 
+## Unreleased — Qoder and QwenWork
+
+### Added
+
+- Install to Qoder Desktop (`qoder`), Qoder IDE (`qoder-ide`), Qoder CLI (`qoder-cli`),
+  the CN development tools (`qoder-cn`) and QwenWork (`qwenwork`). IDE and CLI share
+  a directory and either international profile can manage the same installation.
+- Upload one verified Skill to a specific Waker with `install --agent qoderwake --waker-id <id>`
+  or `--agent qoderwake-cn`. The corresponding QoderWake CLI manages the uploaded Skill.
+
 ## Unreleased — optional repository compatibility
 
 ### Fixed
